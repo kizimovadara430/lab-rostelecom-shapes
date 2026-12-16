@@ -1,0 +1,10 @@
+build/
+build-*/
+.qtcreator/
+CMakeLists.txt.user*
+*.pro.user*
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+.vscode/
