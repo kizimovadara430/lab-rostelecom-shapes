@@ -16,6 +16,8 @@ add_executable(RostelecomShapes
     shapes.cpp
     connection.h
     connection.cpp
+    database.h
+    database.cpp
 )
 
 target_link_libraries(RostelecomShapes
