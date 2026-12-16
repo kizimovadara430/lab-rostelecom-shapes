@@ -1,0 +1,31 @@
+#pragma once
+
+#include <QMainWindow>
+
+class QGraphicsScene;
+class QGraphicsView;
+class QComboBox;
+class QSpinBox;
+class QPushButton;
+class QTableView;
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+
+private:
+    QGraphicsScene *scene;
+    QGraphicsView *graphicsView;
+    QComboBox *typeBox;
+    QSpinBox *widthBox;
+    QSpinBox *heightBox;
+    QPushButton *addButton;
+    QPushButton *connectButton;
+    QPushButton *deleteButton;
+    QTableView *tableView;
+
+    void setupUi();
+};
