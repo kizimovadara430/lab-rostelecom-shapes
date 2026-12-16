@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "shapes.h"
 #include "connection.h"
+#include "shapedelegate.h"
 #include <QSqlTableModel>
 #include <QSqlQuery>
 #include <QSqlError>
@@ -211,6 +212,11 @@ bool MainWindow::setupDatabase()
     model->setHeaderData(7, Qt::Horizontal, "Количество");
 
     tableView->setModel(model);
+
+    tableView->setItemDelegateForColumn(
+        7, new ShapeDelegate(tableView));
+
+    tableView->verticalHeader()->setDefaultSectionSize(34);
 
     for (int column = 2; column <= 5; ++column)
         tableView->hideColumn(column);
