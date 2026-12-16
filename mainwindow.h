@@ -27,5 +27,8 @@ private:
     QPushButton *deleteButton;
     QTableView *tableView;
 
+    int nextId = 1;
+
     void setupUi();
+    void addShape();
 };
