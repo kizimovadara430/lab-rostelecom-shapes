@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "shapes.h"
 
 #include <QGraphicsScene>
 #include <QGraphicsView>
@@ -18,6 +19,8 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setupUi();
+    connect(addButton, &QPushButton::clicked,
+            this, &MainWindow::addShape);
 }
 
 void MainWindow::setupUi()
@@ -90,4 +93,41 @@ void MainWindow::setupUi()
     mainLayout->addWidget(databaseGroup, 1);
 
     statusBar()->showMessage("Приложение готово к работе");
+}
+
+void MainWindow::addShape()
+{
+    int w = widthBox->value();
+    int h = heightBox->value();
+
+    Shape *figure = nullptr;
+
+    switch (typeBox->currentIndex()) {
+    case 0:
+        figure = new RectangleShape(nextId, w, h);
+        break;
+    case 1:
+        figure = new EllipseShape(nextId, w, h);
+        break;
+    case 2:
+        figure = new PolygonShape(nextId, w, h);
+        break;
+    }
+
+    if (!figure)
+        return;
+
+    int offset = ((nextId - 1) % 8) * 25;
+
+    scene->addItem(figure);
+    figure->setPos(250 + offset, 200 + offset / 2);
+    figure->setToolTip(figure->typeName());
+
+    scene->clearSelection();
+    figure->setSelected(true);
+
+    statusBar()->showMessage(
+        QString("Добавлена фигура №%1").arg(nextId));
+
+    ++nextId;
 }
