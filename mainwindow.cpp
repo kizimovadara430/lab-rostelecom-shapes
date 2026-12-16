@@ -6,6 +6,9 @@
 #include <QSqlError>
 #include <QMessageBox>
 #include <QHash>
+#include <QLabel>
+#include <QStringList>
+#include <QSignalBlocker>
 
 #include <QGraphicsScene>
 #include <QGraphicsView>
@@ -108,7 +111,60 @@ void MainWindow::setupUi()
     tableView->horizontalHeader()->setStretchLastSection(true);
     tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
 
+    auto *filterLayout = new QHBoxLayout();
+
+    filterId = new QSpinBox();
+    filterId->setRange(0, 2147483647);
+    filterId->setSpecialValueText("Все");
+
+    filterType = new QComboBox();
+    filterType->addItems({
+        "Все типы",
+        "Прямоугольник",
+        "Эллипс",
+        "Многоугольник"
+    });
+
+    filterCount = new QSpinBox();
+    filterCount->setRange(0, 2147483647);
+    filterCount->setSpecialValueText("Все");
+
+    auto *resetButton = new QPushButton(
+        "Сбросить фильтры");
+
+    filterLayout->addWidget(new QLabel("ID:"));
+    filterLayout->addWidget(filterId);
+    filterLayout->addWidget(new QLabel("Тип:"));
+    filterLayout->addWidget(filterType);
+    filterLayout->addWidget(new QLabel("Количество:"));
+    filterLayout->addWidget(filterCount);
+    filterLayout->addWidget(resetButton);
+    filterLayout->addStretch();
+
+    databaseLayout->addLayout(filterLayout);
     databaseLayout->addWidget(tableView);
+
+    connect(filterId, &QSpinBox::valueChanged,
+            this, &MainWindow::applyFilters);
+
+    connect(filterType, &QComboBox::currentIndexChanged,
+            this, &MainWindow::applyFilters);
+
+    connect(filterCount, &QSpinBox::valueChanged,
+            this, &MainWindow::applyFilters);
+
+    connect(resetButton, &QPushButton::clicked,
+            this, [this]() {
+        QSignalBlocker b1(filterId);
+        QSignalBlocker b2(filterType);
+        QSignalBlocker b3(filterCount);
+
+        filterId->setValue(0);
+        filterType->setCurrentIndex(0);
+        filterCount->setValue(0);
+
+        applyFilters();
+    });
     mainLayout->addWidget(databaseGroup, 1);
 
     statusBar()->showMessage("Приложение готово к работе");
@@ -390,4 +446,32 @@ void MainWindow::deleteShape()
 
     statusBar()->showMessage(
         QString("Фигура №%1 и её связи удалены").arg(id));
+}
+
+void MainWindow::applyFilters()
+{
+    if (!model)
+        return;
+
+    QStringList conditions;
+
+    if (filterId->value() > 0) {
+        conditions << QString("id = %1")
+                      .arg(filterId->value());
+    }
+
+    if (filterType->currentIndex() > 0) {
+        conditions << QString("type = '%1'")
+                      .arg(filterType->currentText());
+    }
+
+    if (filterCount->value() > 0) {
+        conditions << QString("type_count = %1")
+                      .arg(filterCount->value());
+    }
+
+    model->setFilter(conditions.join(" AND "));
+
+    statusBar()->showMessage(
+        "Фильтрация данных выполнена");
 }
