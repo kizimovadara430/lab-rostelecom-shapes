@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QList>
+
+class Connection;
 
 class QGraphicsScene;
 class QGraphicsView;
@@ -31,4 +34,9 @@ private:
 
     void setupUi();
     void addShape();
+    void connectShapes();
+    void deleteShape();
+    void updateConnections();
+
+    QList<Connection *> connections;
 };

@@ -4,11 +4,16 @@
 #include <QPainterPath>
 #include <QColor>
 #include <QString>
+#include <functional>
+#include <QVariant>
 
 class Shape : public QGraphicsItem
 {
 public:
     Shape(int id, int width, int height, const QColor &color);
+
+    void setPositionChanged(
+        const std::function<void()> &callback);
 
     int id() const;
     int width() const;
@@ -24,6 +29,9 @@ public:
                QWidget *widget) override;
 
 protected:
+    QVariant itemChange(GraphicsItemChange change,
+                        const QVariant &value) override;
+
     virtual QPainterPath geometry() const = 0;
     QRectF figureRect() const;
 
@@ -32,6 +40,7 @@ private:
     int m_width;
     int m_height;
     QColor m_color;
+    std::function<void()> positionChanged;
 };
 
 class RectangleShape : public Shape

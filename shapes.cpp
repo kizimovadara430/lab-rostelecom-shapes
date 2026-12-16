@@ -133,3 +133,20 @@ QPainterPath PolygonShape::geometry() const
 
     return path;
 }
+
+void Shape::setPositionChanged(
+    const std::function<void()> &callback)
+{
+    positionChanged = callback;
+}
+
+QVariant Shape::itemChange(GraphicsItemChange change,
+                           const QVariant &value)
+{
+    QVariant result = QGraphicsItem::itemChange(change, value);
+
+    if (change == ItemPositionHasChanged && positionChanged)
+        positionChanged();
+
+    return result;
+}
