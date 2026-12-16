@@ -40,6 +40,11 @@ private:
     bool setupDatabase();
     bool loadScene();
     void refreshTable();
+    void applyFilters();
+
+    QSpinBox *filterId;
+    QComboBox *filterType;
+    QSpinBox *filterCount;
     void attachShape(Shape *figure,
                      const QPointF &position);
 
