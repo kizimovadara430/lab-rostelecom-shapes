@@ -1,6 +1,11 @@
 #include "mainwindow.h"
 #include "shapes.h"
 #include "connection.h"
+#include <QSqlTableModel>
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QMessageBox>
+#include <QHash>
 
 #include <QGraphicsScene>
 #include <QGraphicsView>
@@ -20,6 +25,13 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setupUi();
+
+    if (!setupDatabase()) {
+        addButton->setEnabled(false);
+        connectButton->setEnabled(false);
+        deleteButton->setEnabled(false);
+        return;
+    }
     connect(addButton, &QPushButton::clicked,
             this, &MainWindow::addShape);
 
@@ -102,45 +114,195 @@ void MainWindow::setupUi()
     statusBar()->showMessage("Приложение готово к работе");
 }
 
+
+static Shape *createShape(int id, const QString &type,
+                          int w, int h)
+{
+    if (type == "Прямоугольник")
+        return new RectangleShape(id, w, h);
+
+    if (type == "Эллипс")
+        return new EllipseShape(id, w, h);
+
+    if (type == "Многоугольник")
+        return new PolygonShape(id, w, h);
+
+    return nullptr;
+}
+
+bool MainWindow::setupDatabase()
+{
+    if (!database.open()) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              database.error());
+        return false;
+    }
+
+    model = new QSqlTableModel(
+        this, database.connection());
+
+    model->setTable("shapes");
+
+    if (!model->select()) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              model->lastError().text());
+        return false;
+    }
+
+    model->setHeaderData(0, Qt::Horizontal, "ID");
+    model->setHeaderData(1, Qt::Horizontal, "Тип фигуры");
+    model->setHeaderData(6, Qt::Horizontal, "Связанные фигуры");
+    model->setHeaderData(7, Qt::Horizontal, "Количество");
+
+    tableView->setModel(model);
+
+    for (int column = 2; column <= 5; ++column)
+        tableView->hideColumn(column);
+
+    tableView->setEditTriggers(
+        QAbstractItemView::NoEditTriggers);
+
+    tableView->horizontalHeader()->setSectionResizeMode(
+        QHeaderView::Stretch);
+
+    connect(tableView, &QTableView::clicked,
+            this, [this](const QModelIndex &index) {
+        int id = model->data(
+            model->index(index.row(), 0)).toInt();
+
+        scene->clearSelection();
+
+        for (auto *item : scene->items()) {
+            auto *figure = dynamic_cast<Shape *>(item);
+
+            if (figure && figure->id() == id) {
+                figure->setSelected(true);
+                break;
+            }
+        }
+    });
+
+    if (!loadScene())
+        return false;
+
+    statusBar()->showMessage("База данных подключена");
+
+    return true;
+}
+
+void MainWindow::refreshTable()
+{
+    if (model && !model->select())
+        QMessageBox::critical(this, "Ошибка БД",
+                              model->lastError().text());
+}
+
+void MainWindow::attachShape(Shape *figure,
+                             const QPointF &position)
+{
+    scene->addItem(figure);
+    figure->setPos(position);
+    figure->setToolTip(figure->typeName());
+
+    figure->setPositionChanged([this, figure]() {
+        updateConnections();
+
+        if (!database.updatePosition(
+                figure->id(), figure->x(), figure->y()))
+            statusBar()->showMessage(database.error());
+    });
+}
+
+bool MainWindow::loadScene()
+{
+    QHash<int, Shape *> figures;
+
+    QSqlQuery query(database.connection());
+
+    if (!query.exec(
+            "SELECT id, type, width, height, x, y "
+            "FROM shapes")) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              query.lastError().text());
+        return false;
+    }
+
+    while (query.next()) {
+        int id = query.value(0).toInt();
+
+        auto *figure = createShape(
+            id,
+            query.value(1).toString(),
+            query.value(2).toInt(),
+            query.value(3).toInt());
+
+        if (!figure)
+            continue;
+
+        attachShape(figure, QPointF(
+            query.value(4).toDouble(),
+            query.value(5).toDouble()));
+
+        figures.insert(id, figure);
+    }
+
+    query.finish();
+
+    if (!query.exec(
+            "SELECT first_id, second_id FROM connections")) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              query.lastError().text());
+        return false;
+    }
+
+    while (query.next()) {
+        auto *first = figures.value(query.value(0).toInt());
+        auto *second = figures.value(query.value(1).toInt());
+
+        if (first && second) {
+            auto *line = new Connection(first, second);
+            connections.append(line);
+            scene->addItem(line);
+        }
+    }
+
+    return true;
+}
+
 void MainWindow::addShape()
 {
     int w = widthBox->value();
     int h = heightBox->value();
 
-    Shape *figure = nullptr;
+    QString type = typeBox->currentText();
 
-    switch (typeBox->currentIndex()) {
-    case 0:
-        figure = new RectangleShape(nextId, w, h);
-        break;
-    case 1:
-        figure = new EllipseShape(nextId, w, h);
-        break;
-    case 2:
-        figure = new PolygonShape(nextId, w, h);
-        break;
+    int offset = (scene->items().size() % 8) * 25;
+
+    QPointF position(250 + offset, 200 + offset / 2);
+
+    int id = database.addShape(
+        type, w, h, position.x(), position.y());
+
+    if (id < 0) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              database.error());
+        return;
     }
+
+    auto *figure = createShape(id, type, w, h);
 
     if (!figure)
         return;
 
-    int offset = ((nextId - 1) % 8) * 25;
-
-    figure->setPositionChanged([this]() {
-        updateConnections();
-    });
-
-    scene->addItem(figure);
-    figure->setPos(250 + offset, 200 + offset / 2);
-    figure->setToolTip(figure->typeName());
+    attachShape(figure, position);
 
     scene->clearSelection();
     figure->setSelected(true);
 
-    statusBar()->showMessage(
-        QString("Добавлена фигура №%1").arg(nextId));
+    refreshTable();
 
-    ++nextId;
+    statusBar()->showMessage(
+        QString("Добавлена фигура №%1").arg(id));
 }
 
 void MainWindow::connectShapes()
@@ -168,10 +330,17 @@ void MainWindow::connectShapes()
         }
     }
 
+    if (!database.addConnection(first->id(), second->id())) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              database.error());
+        return;
+    }
+
     auto *line = new Connection(first, second);
 
     connections.append(line);
     scene->addItem(line);
+    refreshTable();
 
     statusBar()->showMessage(
         QString("Создана связь между фигурами %1 и %2")
@@ -201,6 +370,12 @@ void MainWindow::deleteShape()
 
     int id = figure->id();
 
+    if (!database.removeShape(id)) {
+        QMessageBox::critical(this, "Ошибка БД",
+                              database.error());
+        return;
+    }
+
     for (int i = connections.size() - 1; i >= 0; --i) {
         if (connections[i]->contains(figure)) {
             auto *line = connections.takeAt(i);
@@ -211,6 +386,7 @@ void MainWindow::deleteShape()
 
     scene->removeItem(figure);
     delete figure;
+    refreshTable();
 
     statusBar()->showMessage(
         QString("Фигура №%1 и её связи удалены").arg(id));

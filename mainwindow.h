@@ -1,9 +1,13 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QPointF>
+#include "database.h"
 #include <QList>
 
 class Connection;
+class Shape;
+class QSqlTableModel;
 
 class QGraphicsScene;
 class QGraphicsView;
@@ -30,7 +34,14 @@ private:
     QPushButton *deleteButton;
     QTableView *tableView;
 
-    int nextId = 1;
+    Database database;
+    QSqlTableModel *model = nullptr;
+
+    bool setupDatabase();
+    bool loadScene();
+    void refreshTable();
+    void attachShape(Shape *figure,
+                     const QPointF &position);
 
     void setupUi();
     void addShape();
